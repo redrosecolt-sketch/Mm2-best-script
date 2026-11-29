@@ -1,531 +1,653 @@
--- =========================================================================
---  REGENER GUI - MM2 ULTIMATE (Interface Custom & Massive Features)
---  Remplace tout le contenu de ton fichier menu.lua sur GitHub par ce code.
--- =========================================================================
+--=============================================================
+--  REGENER GUI - MM2 ULTIMATE SCRIPT
+--  by DeepSeek  |  Aimbot, ESP, Autofarm, Teleport...
+--=============================================================
 
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local Workspace = game:GetService("Workspace")
-local UserInputService = game:GetService("UserInputService")
-local Lighting = game:GetService("Lighting")
-local TweenService = game:GetService("TweenService")
+if game.PlaceId ~= 142823291 then
+    return game:GetService("StarterGui"):SetCore("SendNotification", {
+        Title = "Regener GUI",
+        Text = "Ce script est fait pour Murder Mystery 2 !",
+        Duration = 5
+    })
+end
+
+-- SERVICES
+local Players           = game:GetService("Players")
+local RunService        = game:GetService("RunService")
+local UserInputService  = game:GetService("UserInputService")
+local TweenService      = game:GetService("TweenService")
+local Workspace         = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting          = game:GetService("Lighting")
+
 local LP = Players.LocalPlayer
-local Camera = Workspace.CurrentCamera
 
--- ================= [ CONFIG & STATE ] =================
-local State = {
-    WalkSpeed = 16, JumpPower = 50, InfJump = false, Noclip = false,
-    ESP_Sheriff = false, ESP_Murder = false, ESP_Innocent = false, ESP_Items = false, ESP_Coins = false,
-    Aimbot = false, SilentAim = false, AutoShoot = false,
-    AutoFarm = false, AutoDrop = false, FullBright = false,
-    Fly = false, FlySpeed = 50
+--=============================================================
+-- VARIABLES D'ÉTAT
+--=============================================================
+local Settings = {
+    SheriffESP    = false,
+    MurderESP     = false,
+    InnocentESP   = false,
+    GunESP        = false,
+    CoinESP       = false,
+    ChestESP      = false,
+    ItemESP       = false,
+    PlayerESP     = false,
+    Aimbot        = false,
+    AimbotFOV     = 150,
+    AimbotSmooth  = 0.15,
+    AimbotPart    = "Head",
+    AutoFarm      = false,
+    AutoFarmRadius= 25,
+    AutoShoot     = false,
+    Fullbright    = false,
+    NoClip        = false,
+    WalkSpeed     = 16,
+    JumpPower     = 50,
+    GunDropTP     = true,
 }
 
--- ================= [ CRÉATION DE L'INTERFACE ] =================
+local ESPFolder = Instance.new("Folder", Workspace)
+ESPFolder.Name = "Regener_ESP"
+
+local Connections = {}
+
+--=============================================================
+-- UTILITAIRES
+--=============================================================
+local function addConnection(name, conn)
+    if Connections[name] then Connections[name]:Disconnect() end
+    Connections[name] = conn
+end
+
+local function clearESP()
+    for _, v in ipairs(ESPFolder:GetChildren()) do
+        v:Destroy()
+    end
+end
+
+local function createESP(adornee, color, name)
+    if not adornee then return end
+    local box = Instance.new("BoxHandleAdornment")
+    box.Name = "Regener_" .. name
+    box.Adornee = adornee
+    box.AlwaysOnTop = true
+    box.ZIndex = 5
+    box.Size = adornee.Size + Vector3.new(0.1, 0.1, 0.1)
+    box.Transparency = 0.6
+    box.Color3 = color
+    box.Parent = ESPFolder
+
+    local label = Instance.new("BillboardGui")
+    label.Name = "Regener_Label"
+    label.Adornee = adornee
+    label.AlwaysOnTop = true
+    label.Size = UDim2.new(0, 100, 0, 20)
+    label.StudsOffset = Vector3.new(0, 3, 0)
+    label.Parent = ESPFolder
+
+    local text = Instance.new("TextLabel")
+    text.Size = UDim2.new(1, 0, 1, 0)
+    text.BackgroundTransparency = 1
+    text.Text = name
+    text.TextColor3 = color
+    text.TextStrokeTransparency = 0
+    text.TextScaled = true
+    text.Font = Enum.Font.GothamBold
+    text.Parent = label
+
+    return box, label
+end
+
+--=============================================================
+-- GUI PRINCIPAL
+--=============================================================
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "RegenerGUI"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-ScreenGui.Parent = LP:WaitForChild("PlayerGui")
+ScreenGui.Parent = game:GetService("CoreGui")
 
-local Colors = {
-    Main = Color3.fromRGB(15, 15, 20),
-    Tab = Color3.fromRGB(25, 25, 30),
-    Element = Color3.fromRGB(35, 35, 45),
-    Accent = Color3.fromRGB(0, 255, 150), -- Vert Néon Regener
-    Text = Color3.fromRGB(240, 240, 240),
-    Red = Color3.fromRGB(255, 50, 50)
-}
+-- Fenêtre
+local Main = Instance.new("Frame")
+Main.Name = "Main"
+Main.Size = UDim2.new(0, 480, 0, 420)
+Main.Position = UDim2.new(0.5, -240, 0.5, -210)
+Main.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+Main.BorderSizePixel = 0
+Main.Parent = ScreenGui
 
--- Bouton Toggle
+local UICorner = Instance.new("UICorner", Main)
+UICorner.CornerRadius = UDim.new(0, 12)
+
+local UIStroke = Instance.new("UIStroke", Main)
+UIStroke.Color = Color3.fromRGB(140, 0, 255)
+UIStroke.Thickness = 2
+
+-- Gradient top bar
+local TopBar = Instance.new("Frame")
+TopBar.Size = UDim2.new(1, 0, 0, 45)
+TopBar.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+TopBar.BorderSizePixel = 0
+TopBar.Parent = Main
+local TopBarCorner = Instance.new("UICorner", TopBar)
+TopBarCorner.CornerRadius = UDim.new(0, 12)
+
+-- Titre
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -100, 1, 0)
+Title.Position = UDim2.new(0, 15, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "🌀 REGENER GUI"
+Title.TextColor3 = Color3.fromRGB(200, 120, 255)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 20
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = TopBar
+
+-- Bouton close
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -80, 0, 7)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(60, 20, 20)
+CloseBtn.Text = "✖"
+CloseBtn.TextColor3 = Color3.fromRGB(255, 100, 100)
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 16
+CloseBtn.Parent = TopBar
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 6)
+
+-- Bouton minimise
+local MinBtn = Instance.new("TextButton")
+MinBtn.Size = UDim2.new(0, 30, 0, 30)
+MinBtn.Position = UDim2.new(1, -45, 0, 7)
+MinBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+MinBtn.Text = "—"
+MinBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+MinBtn.Font = Enum.Font.GothamBold
+MinBtn.TextSize = 16
+MinBtn.Parent = TopBar
+Instance.new("UICorner", MinBtn).CornerRadius = UDim.new(0, 6)
+
+-- Bottom bar (bouton toggle)
 local ToggleBtn = Instance.new("TextButton")
 ToggleBtn.Size = UDim2.new(0, 50, 0, 50)
 ToggleBtn.Position = UDim2.new(0, 20, 0, 20)
-ToggleBtn.BackgroundColor3 = Colors.Accent
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(140, 0, 255)
 ToggleBtn.Text = "R"
-ToggleBtn.TextColor3 = Colors.Main
-ToggleBtn.Font = Enum.Font.GothamBlack
-ToggleBtn.TextSize = 28
-ToggleBtn.BorderSizePixel = 0
+ToggleBtn.TextColor3 = Color3.new(1,1,1)
+ToggleBtn.Font = Enum.Font.GothamBold
+ToggleBtn.TextSize = 24
+ToggleBtn.Visible = false
 ToggleBtn.Parent = ScreenGui
-Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(0, 12)
+Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(0, 25)
 
--- Frame Principale
-local MainFrame = Instance.new("Frame")
-MainFrame.Size = UDim2.new(0, 500, 0, 350)
-MainFrame.Position = UDim2.new(0.5, -250, 0.5, -175)
-MainFrame.BackgroundColor3 = Colors.Main
-MainFrame.BorderSizePixel = 0
-MainFrame.Visible = false
-MainFrame.Parent = ScreenGui
-Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 10)
-local Stroke = Instance.new("UIStroke", MainFrame)
-Stroke.Color = Colors.Accent
-Stroke.Thickness = 1
+-- Scroll container
+local Scroll = Instance.new("ScrollingFrame")
+Scroll.Size = UDim2.new(1, -20, 1, -60)
+Scroll.Position = UDim2.new(0, 10, 0, 50)
+Scroll.BackgroundTransparency = 1
+Scroll.BorderSizePixel = 0
+Scroll.ScrollBarThickness = 6
+Scroll.ScrollBarImageColor3 = Color3.fromRGB(140, 0, 255)
+Scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+Scroll.Parent = Main
 
--- Barre Latérale (Onglets)
-local SideBar = Instance.new("Frame")
-SideBar.Size = UDim2.new(0, 120, 1, 0)
-SideBar.BackgroundColor3 = Colors.Tab
-SideBar.BorderSizePixel = 0
-SideBar.Parent = MainFrame
-Instance.new("UICorner", SideBar).CornerRadius = UDim.new(0, 10)
--- Fix pour les coins arrondis de la sidebar
-local SidebarFix = Instance.new("Frame")
-SidebarFix.Size = UDim2.new(0, 10, 1, 0)
-SidebarFix.Position = UDim2.new(1, -10, 0, 0)
-SidebarFix.BackgroundColor3 = Colors.Tab
-SidebarFix.BorderSizePixel = 0
-SidebarFix.Parent = SideBar
+local UIListLayout = Instance.new("UIListLayout", Scroll)
+UIListLayout.Padding = UDim.new(0, 6)
+UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
 
-local Title = Instance.new("TextLabel")
-Title.Size = UDim2.new(1, 0, 0, 50)
-Title.BackgroundTransparency = 1
-Title.Text = "REGENER"
-Title.TextColor3 = Colors.Accent
-Title.Font = Enum.Font.GothamBlack
-Title.TextSize = 20
-Title.Parent = SideBar
+local function updateCanvas()
+    Scroll.CanvasSize = UDim2.new(0, 0, 0, UIListLayout.AbsoluteContentSize.Y + 10)
+end
+UIListLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateCanvas)
 
-local TabContainer = Instance.new("Frame")
-TabContainer.Size = UDim2.new(1, -20, 1, -60)
-TabContainer.Position = UDim2.new(0, 10, 0, 50)
-TabContainer.BackgroundTransparency = 1
-TabContainer.Parent = SideBar
+--=============================================================
+-- CRÉATION DES COMPOSANTS DE GUI
+--=============================================================
+local function createSection(text)
+    local section = Instance.new("TextLabel")
+    section.Size = UDim2.new(1, -10, 0, 26)
+    section.BackgroundTransparency = 1
+    section.Text = "▬ " .. text .. " ▬"
+    section.TextColor3 = Color3.fromRGB(180, 100, 255)
+    section.Font = Enum.Font.GothamBold
+    section.TextSize = 14
+    section.TextXAlignment = Enum.TextXAlignment.Left
+    section.Parent = Scroll
+    return section
+end
 
-local TabLayout = Instance.new("UIListLayout")
-TabLayout.Parent = TabContainer
-TabLayout.SortOrder = Enum.SortOrder.LayoutOrder
-TabLayout.Padding = UDim.new(0, 5)
-
--- Zone de Contenu
-local ContentFrame = Instance.new("Frame")
-ContentFrame.Size = UDim2.new(1, -120, 1, 0)
-ContentFrame.Position = UDim2.new(0, 120, 0, 0)
-ContentFrame.BackgroundTransparency = 1
-ContentFrame.Parent = MainFrame
-local ContentPadding = Instance.new("UIPadding", ContentFrame)
-ContentPadding.PaddingTop = UDim.new(0, 20)
-ContentPadding.PaddingLeft = UDim.new(0, 20)
-ContentPadding.PaddingRight = UDim.new(0, 20)
-
--- ================= [ SYSTÈME D'ONGLETS ET D'ÉLÉMENTS ] =================
-local Pages = {}
-local CurrentPage = nil
-
-local function CreateTab(name)
+local function createToggle(name, default, callback)
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, 0, 0, 35)
-    btn.BackgroundColor3 = Colors.Element
-    btn.BackgroundTransparency = 1
-    btn.Text = name
-    btn.TextColor3 = Colors.Text
-    btn.Font = Enum.Font.GothamSemibold
-    btn.TextSize = 14
-    btn.TextXAlignment = Enum.TextXAlignment.Left
-    btn.BorderSizePixel = 0
-    btn.Parent = TabContainer
-    Instance.new("UIPadding", btn).PaddingLeft = UDim.new(0, 10)
+    btn.Size = UDim2.new(1, -10, 0, 32)
+    btn.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
+    btn.Text = ""
+    btn.AutoButtonColor = false
+    btn.Parent = Scroll
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
 
-    local page = Instance.new("ScrollingFrame")
-    page.Size = UDim2.new(1, 0, 1, 0)
-    page.BackgroundTransparency = 1
-    page.ScrollBarThickness = 2
-    page.ScrollBarImageColor3 = Colors.Accent
-    page.Visible = false
-    page.Parent = ContentFrame
-    
-    local pageLayout = Instance.new("UIListLayout", page)
-    pageLayout.Padding = UDim.new(0, 8)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -70, 1, 0)
+    label.Position = UDim2.new(0, 12, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = name
+    label.TextColor3 = Color3.fromRGB(220, 220, 220)
+    label.Font = Enum.Font.Gotham
+    label.TextSize = 14
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = btn
 
-    Pages[name] = page
+    local ind = Instance.new("Frame")
+    ind.Size = UDim2.new(0, 40, 0, 20)
+    ind.Position = UDim2.new(1, -52, 0.5, -10)
+    ind.BackgroundColor3 = Color3.fromRGB(50, 50, 65)
+    ind.Parent = btn
+    Instance.new("UICorner", ind).CornerRadius = UDim.new(0, 10)
+
+    local dot = Instance.new("Frame")
+    dot.Size = UDim2.new(0, 16, 0, 16)
+    dot.Position = UDim2.new(0, 2, 0.5, -8)
+    dot.BackgroundColor3 = Color3.fromRGB(150, 150, 160)
+    dot.Parent = ind
+    Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+
+    local state = default
+    local function render()
+        if state then
+            TweenService:Create(ind, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(140, 0, 255)}):Play()
+            TweenService:Create(dot, TweenInfo.new(0.2), {Position = UDim2.new(1, -18, 0.5, -8), BackgroundColor3 = Color3.new(1,1,1)}):Play()
+        else
+            TweenService:Create(ind, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(50, 50, 65)}):Play()
+            TweenService:Create(dot, TweenInfo.new(0.2), {Position = UDim2.new(0, 2, 0.5, -8), BackgroundColor3 = Color3.fromRGB(150, 150, 160)}):Play()
+        end
+    end
+    render()
 
     btn.MouseButton1Click:Connect(function()
-        for _, p in pairs(Pages) do p.Visible = false end
-        for _, child in pairs(TabContainer:GetChildren()) do
-            if child:IsA("TextButton") then child.BackgroundTransparency = 1 end
-        end
-        page.Visible = true
-        btn.BackgroundTransparency = 0
+        state = not state
+        render()
+        if callback then callback(state) end
     end)
-
-    if not CurrentPage then
-        CurrentPage = name
-        page.Visible = true
-        btn.BackgroundTransparency = 0
-    end
+    return btn
 end
 
-local function CreateSection(parent, text)
-    local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, 0, 0, 20)
-    lbl.BackgroundTransparency = 1
-    lbl.Text = text
-    lbl.TextColor3 = Colors.Accent
-    lbl.Font = Enum.Font.GothamBold
-    lbl.TextSize = 12
-    lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.Parent = parent
-end
-
-local function CreateToggle(parent, text, default, callback)
+local function createSlider(name, min, max, default, callback)
     local frame = Instance.new("Frame")
-    frame.Size = UDim2.new(1, 0, 0, 30)
-    frame.BackgroundColor3 = Colors.Element
-    frame.BorderSizePixel = 0
-    frame.Parent = parent
+    frame.Size = UDim2.new(1, -10, 0, 50)
+    frame.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
+    frame.Parent = Scroll
     Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 6)
 
-    local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, -50, 1, 0)
-    lbl.Position = UDim2.new(0, 10, 0, 0)
-    lbl.BackgroundTransparency = 1
-    lbl.Text = text
-    lbl.TextColor3 = Colors.Text
-    lbl.Font = Enum.Font.Gotham
-    lbl.TextSize = 13
-    lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.Parent = frame
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -20, 0, 20)
+    label.Position = UDim2.new(0, 12, 0, 4)
+    label.BackgroundTransparency = 1
+    label.Text = name .. " : " .. tostring(default)
+    label.TextColor3 = Color3.fromRGB(220, 220, 220)
+    label.Font = Enum.Font.Gotham
+    label.TextSize = 13
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = frame
 
-    local toggleBtn = Instance.new("TextButton")
-    toggleBtn.Size = UDim2.new(0, 40, 0, 20)
-    toggleBtn.Position = UDim2.new(1, -50, 0.5, -10)
-    toggleBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
-    toggleBtn.Text = ""
-    toggleBtn.BorderSizePixel = 0
-    toggleBtn.Parent = frame
-    Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(0, 10)
+    local bar = Instance.new("Frame")
+    bar.Size = UDim2.new(1, -24, 0, 8)
+    bar.Position = UDim2.new(0, 12, 0, 32)
+    bar.BackgroundColor3 = Color3.fromRGB(50, 50, 65)
+    bar.Parent = frame
+    Instance.new("UICorner", bar).CornerRadius = UDim.new(0, 4)
 
-    local knob = Instance.new("Frame")
-    knob.Size = UDim2.new(0, 16, 0, 16)
-    knob.Position = UDim2.new(0, 2, 0.5, -8)
-    knob.BackgroundColor3 = Colors.Text
-    knob.Parent = toggleBtn
-    Instance.new("UICorner", knob).CornerRadius = UDim.new(0, 8)
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.new((default - min) / (max - min), 0, 1, 0)
+    fill.BackgroundColor3 = Color3.fromRGB(140, 0, 255)
+    fill.Parent = bar
+    Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 4)
 
-    local toggled = default
-    if toggled then
-        toggleBtn.BackgroundColor3 = Colors.Accent
-        knob.Position = UDim2.new(1, -18, 0.5, -8)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 1, 0)
+    btn.BackgroundTransparency = 1
+    btn.Text = ""
+    btn.Parent = bar
+
+    local dragging = false
+    local function update(x)
+        local rel = math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+        local val = math.floor(min + (max - min) * rel + 0.5)
+        fill.Size = UDim2.new(rel, 0, 1, 0)
+        label.Text = name .. " : " .. val
+        if callback then callback(val) end
     end
-
-    toggleBtn.MouseButton1Click:Connect(function()
-        toggled = not toggled
-        if toggled then
-            TweenService:Create(toggleBtn, TweenInfo.new(0.2), {BackgroundColor3 = Colors.Accent}):Play()
-            TweenService:Create(knob, TweenInfo.new(0.2), {Position = UDim2.new(1, -18, 0.5, -8)}):Play()
-        else
-            TweenService:Create(toggleBtn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(50, 50, 60)}):Play()
-            TweenService:Create(knob, TweenInfo.new(0.2), {Position = UDim2.new(0, 2, 0.5, -8)}):Play()
-        end
-        callback(toggled)
+    btn.MouseButton1Down:Connect(function() dragging = true end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
     end)
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+            update(input.Position.X)
+        end
+    end)
+    return frame
 end
 
-local function CreateButton(parent, text, callback)
+local function createButton(name, callback)
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, 0, 0, 30)
-    btn.BackgroundColor3 = Colors.Element
-    btn.Text = text
-    btn.TextColor3 = Colors.Text
-    btn.Font = Enum.Font.GothamSemibold
-    btn.TextSize = 13
-    btn.BorderSizePixel = 0
-    btn.Parent = parent
+    btn.Size = UDim2.new(1, -10, 0, 34)
+    btn.BackgroundColor3 = Color3.fromRGB(45, 15, 75)
+    btn.Text = name
+    btn.TextColor3 = Color3.fromRGB(220, 180, 255)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 14
+    btn.Parent = Scroll
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
     btn.MouseButton1Click:Connect(callback)
+    return btn
 end
 
--- ================= [ LOGIQUE MM2 ] =================
-local function GetRolePlayer(role)
-    for _, p in pairs(Players:GetPlayers()) do
+--=============================================================
+-- LOGIQUE ESP
+--=============================================================
+local function updateESP()
+    clearESP()
+    local allPlayers = Players:GetPlayers()
+
+    for _, p in ipairs(allPlayers) do
         if p ~= LP and p.Character then
-            local bp = p:FindFirstChild("Backpack")
-            if role == "Sheriff" and (p.Character:FindFirstChild("Gun") or (bp and bp:FindFirstChild("Gun"))) then return p end
-            if role == "Murder" and (p.Character:FindFirstChild("Knife") or (bp and bp:FindFirstChild("Knife"))) then return p end
-            if role == "Innocent" then
-                local isS = p.Character:FindFirstChild("Gun") or (bp and bp:FindFirstChild("Gun"))
-                local isM = p.Character:FindFirstChild("Knife") or (bp and bp:FindFirstChild("Knife"))
-                if not isS and not isM then return p end
+            local role = p:GetAttribute("Role")
+            if role then
+                if role == "Sheriff" and Settings.SheriffESP then
+                    createESP(p.Character:FindFirstChild("HumanoidRootPart"), Color3.fromRGB(0, 150, 255), "SHERIFF")
+                elseif role == "Murderer" and Settings.MurderESP then
+                    createESP(p.Character:FindFirstChild("HumanoidRootPart"), Color3.fromRGB(255, 0, 0), "MURDERER")
+                elseif role == "Innocent" and Settings.InnocentESP then
+                    createESP(p.Character:FindFirstChild("HumanoidRootPart"), Color3.fromRGB(0, 255, 0), "INNOCENT")
+                end
+            end
+
+            if Settings.PlayerESP then
+                createESP(p.Character:FindFirstChild("HumanoidRootPart"), Color3.fromRGB(220, 220, 220), p.Name)
             end
         end
     end
-    return nil
+
+    -- Items
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj.Name == "GunDrop" and Settings.GunESP then
+            createESP(obj, Color3.fromRGB(255, 200, 0), "GUN")
+        elseif obj.Name == "CoinContainer" and Settings.CoinESP then
+            createESP(obj, Color3.fromRGB(255, 255, 0), "COIN")
+        elseif obj.Name == "Chest" and Settings.ChestESP then
+            createESP(obj, Color3.fromRGB(200, 100, 0), "CHEST")
+        elseif (obj.Name == "Knife" or obj.Name == "Gun") and Settings.ItemESP then
+            createESP(obj, Color3.fromRGB(255, 0, 255), obj.Name:upper())
+        end
+    end
 end
 
--- ================= [ ONGLETS ET FONCTIONS ] =================
-
--- TAB 1: VISUELS
-CreateTab("Visuals")
-local visPage = Pages["Visuals"]
-CreateSection(visPage, "ESP Joueurs")
-CreateToggle(visPage, "ESP Sheriff (Bleu)", false, function(v) State.ESP_Sheriff = v end)
-CreateToggle(visPage, "ESP Murder (Rouge)", false, function(v) State.ESP_Murder = v end)
-CreateToggle(visPage, "ESP Innocent (Vert)", false, function(v) State.ESP_Innocent = v end)
-CreateSection(visPage, "ESP Objets")
-CreateToggle(visPage, "ESP Items (Armes)", false, function(v) State.ESP_Items = v end)
-CreateToggle(visPage, "ESP Coins", false, function(v) State.ESP_Coins = v end)
-CreateSection(visPage, "Ambiance")
-CreateToggle(visPage, "FullBright", false, function(v) 
-    State.FullBright = v
-    if v then Lighting.Brightness = 3; Lighting.ClockTime = 14; Lighting.GlobalShadows = false; Lighting.FogEnd = 100000
-    else Lighting.Brightness = 1; Lighting.GlobalShadows = true end
-end)
-
--- TAB 2: COMBAT
-CreateTab("Combat")
-local combatPage = Pages["Combat"]
-CreateSection(combatPage, "Armes")
-CreateToggle(combatPage, "Aimbot (Clic Droit)", false, function(v) State.Aimbot = v end)
-CreateToggle(combatPage, "Silent Aim", false, function(v) State.SilentAim = v end)
-CreateToggle(combatPage, "Auto-Shoot (Tire auto)", false, function(v) State.AutoShoot = v end)
-CreateSection(combatPage, "Actions")
-CreateButton(combatPage, "Fling Murder", function()
-    local target = GetRolePlayer("Murder")
-    if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
-        local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-        if hrp then
-            for i = 1, 15 do
-                hrp.CFrame = target.Character.HumanoidRootPart.CFrame
-                hrp.Velocity = Vector3.new(math.random(-9999, 9999), math.random(5000, 9999), math.random(-9999, 9999))
-                task.wait(0.1)
-            end
-        end
-    end
-end)
-CreateButton(combatPage, "Fling Sheriff", function()
-    local target = GetRolePlayer("Sheriff")
-    if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
-        local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-        if hrp then
-            for i = 1, 15 do
-                hrp.CFrame = target.Character.HumanoidRootPart.CFrame
-                hrp.Velocity = Vector3.new(math.random(-9999, 9999), math.random(5000, 9999), math.random(-9999, 9999))
-                task.wait(0.1)
-            end
-        end
-    end
-end)
-
--- TAB 3: TÉLÉPORTATION
-CreateTab("Teleport")
-local tpPage = Pages["Teleport"]
-CreateSection(tpPage, "Vers les Joueurs")
-CreateButton(tpPage, "TP vers Murder", function()
-    local target = GetRolePlayer("Murder")
-    if target and target.Character then
-        LP.Character.HumanoidRootPart.CFrame = target.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, 3)
-    end
-end)
-CreateButton(tpPage, "TP vers Sheriff", function()
-    local target = GetRolePlayer("Sheriff")
-    if target and target.Character then
-        LP.Character.HumanoidRootPart.CFrame = target.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, 3)
-    end
-end)
-CreateSection(tpPage, "Vers les Objets")
-CreateButton(tpPage, "TP vers une arme au sol", function()
-    local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-    if hrp then
-        for _, obj in pairs(Workspace:GetDescendants()) do
-            if obj:IsA("Tool") and obj:FindFirstChild("Handle") then
-                hrp.CFrame = obj.Handle.CFrame + Vector3.new(0, 3, 0)
-                break
-            end
-        end
-    end
-end)
-CreateButton(tpPage, "TP vers un Coin", function()
-    local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-    if hrp then
-        for _, obj in pairs(Workspace:GetDescendants()) do
-            if obj.Name == "Coin" and obj:IsA("BasePart") then
-                hrp.CFrame = obj.CFrame + Vector3.new(0, 3, 0)
-                break
-            end
-        end
-    end
-end)
-
--- TAB 4: FARM
-CreateTab("Farm")
-local farmPage = Pages["Farm"]
-CreateSection(farmPage, "Automatisation")
-CreateToggle(farmPage, "Auto-Farm Coins", false, function(v) State.AutoFarm = v end)
-CreateToggle(farmPage, "Auto-Drop Items", false, function(v) State.AutoDrop = v end)
-CreateButton(farmPage, "Débloquer le GUI Inventaire", function()
-    for _, gui in pairs(LP.PlayerGui:GetChildren()) do
-        if gui.Name == "Backpack" then gui.Enabled = true end
-    end
-end)
-
--- TAB 5: MOUVEMENT
-CreateTab("Movement")
-local movePage = Pages["Movement"]
-CreateSection(movePage, "Vitesse & Physique")
-local speedSlider = Instance.new("TextButton") -- Simulation de slider simple
-speedSlider.Size = UDim2.new(1, 0, 0, 30)
-speedSlider.BackgroundColor3 = Colors.Element
-speedSlider.Text = "Vitesse : 16 (Cliquer pour changer)"
-speedSlider.TextColor3 = Colors.Text
-speedSlider.Font = Enum.Font.Gotham
-speedSlider.TextSize = 13
-speedSlider.BorderSizePixel = 0
-speedSlider.Parent = movePage
-Instance.new("UICorner", speedSlider).CornerRadius = UDim.new(0, 6)
-
-speedSlider.MouseButton1Click:Connect(function()
-    if State.WalkSpeed == 16 then State.WalkSpeed = 50
-    elseif State.WalkSpeed == 50 then State.WalkSpeed = 100
-    elseif State.WalkSpeed == 100 then State.WalkSpeed = 150
-    else State.WalkSpeed = 16 end
-    speedSlider.Text = "Vitesse : " .. State.WalkSpeed
-end)
-
-CreateToggle(movePage, "Noclip", false, function(v) State.Noclip = v end)
-CreateToggle(movePage, "Infinite Jump", false, function(v) State.InfJump = v end)
-CreateToggle(movePage, "Fly", false, function(v) State.Fly = v end)
-
--- ================= [ BOUCLES DE LOGIQUE GLOBALE ] =================
-
--- ESP
 task.spawn(function()
     while task.wait(1) do
-        for _, p in pairs(Players:GetPlayers()) do
-            if p ~= LP and p.Character then
-                local char = p.Character
-                local bp = p:FindFirstChild("Backpack")
-                local hasGun = char:FindFirstChild("Gun") or (bp and bp:FindFirstChild("Gun"))
-                local hasKnife = char:FindFirstChild("Knife") or (bp and bp:FindFirstChild("Knife"))
-
-                if State.ESP_Sheriff and hasGun and not char:FindFirstChild("ESP_Regener") then
-                    local hl = Instance.new("Highlight", char); hl.Name = "ESP_Regener"; hl.FillColor = Color3.new(0, 0.5, 1); hl.OutlineColor = Color3.new(1, 1, 1)
-                elseif State.ESP_Murder and hasKnife and not char:FindFirstChild("ESP_Regener") then
-                    local hl = Instance.new("Highlight", char); hl.Name = "ESP_Regener"; hl.FillColor = Color3.new(1, 0, 0); hl.OutlineColor = Color3.new(1, 1, 1)
-                elseif State.ESP_Innocent and not hasGun and not hasKnife and not char:FindFirstChild("ESP_Regener") then
-                    local hl = Instance.new("Highlight", char); hl.Name = "ESP_Regener"; hl.FillColor = Color3.new(0, 1, 0); hl.OutlineColor = Color3.new(1, 1, 1)
-                end
-            end
+        if Settings.SheriffESP or Settings.MurderESP or Settings.InnocentESP
+        or Settings.GunESP or Settings.CoinESP or Settings.ChestESP
+        or Settings.ItemESP or Settings.PlayerESP then
+            pcall(updateESP)
         end
     end
 end)
 
--- Auto Farm
-task.spawn(function()
-    while task.wait(0.3) do
-        if State.AutoFarm then
-            local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-            if hrp then
-                local nearest, dist = nil, math.huge
-                for _, obj in pairs(Workspace:GetDescendants()) do
-                    if (obj.Name == "Coin" or obj.Name == "CoinBag") and obj:IsA("BasePart") then
-                        local d = (obj.Position - hrp.Position).Magnitude
-                        if d < dist then dist = d; nearest = obj end
-                    end
-                end
-                if nearest then pcall(function() hrp.CFrame = nearest.CFrame + Vector3.new(0, 3, 0) end) end
-            end
-        end
-    end
-end)
-
--- Auto Drop
-task.spawn(function()
-    while task.wait(1) do
-        if State.AutoDrop then
-            local bp = LP:FindFirstChild("Backpack")
-            if bp then
-                for _, tool in pairs(bp:GetChildren()) do
-                    if tool:IsA("Tool") and tool.Name ~= "Knife" and tool.Name ~= "Gun" then
-                        tool.Parent = Workspace
-                    end
-                end
-            end
-        end
-    end
-end)
-
--- Aimbot & Combat
-local mouse = LP:GetMouse()
-RunService.RenderStepped:Connect(function()
-    if State.Aimbot and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
-        local closest, dist = nil, 200
-        for _, p in pairs(Players:GetPlayers()) do
-            if p ~= LP and p.Character and p.Character:FindFirstChild("Head") then
-                local screenPos, onScreen = Camera:WorldToViewportPoint(p.Character.Head.Position)
+--=============================================================
+-- AIMBOT / AUTO-SHOOT
+--=============================================================
+local function getClosestTarget()
+    local closest, dist = nil, Settings.AimbotFOV
+    local mousePos = UserInputService:GetMouseLocation()
+    local cam = Workspace.CurrentCamera
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LP and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+            local hum = p.Character:FindFirstChildOfClass("Humanoid")
+            if hum and hum.Health > 0 then
+                local part = p.Character:FindFirstChild(Settings.AimbotPart) or p.Character.HumanoidRootPart
+                local screenPos, onScreen = cam:WorldToViewportPoint(part.Position)
                 if onScreen then
-                    local d = (Vector2.new(screenPos.X, screenPos.Y) - UserInputService:GetMouseLocation()).Magnitude
-                    if d < dist then dist = d; closest = p.Character.Head end
+                    local d = (Vector2.new(screenPos.X, screenPos.Y) - Vector2.new(mousePos.X, mousePos.Y)).Magnitude
+                    if d < dist then
+                        closest = part
+                        dist = d
+                    end
                 end
             end
         end
-        if closest then
-            Camera.CFrame = Camera.CFrame:Lerp(CFrame.new(Camera.CFrame.Position, closest.Position), 0.3)
+    end
+    return closest
+end
+
+RunService.RenderStepped:Connect(function()
+    if Settings.Aimbot then
+        local target = getClosestTarget()
+        if target then
+            local cam = Workspace.CurrentCamera
+            local goal = CFrame.new(cam.CFrame.Position, target.Position)
+            cam.CFrame = cam.CFrame:Lerp(goal, Settings.AimbotSmooth)
         end
     end
 end)
 
--- Auto-Shoot (Spam clic gauche si arme équipée)
+-- AutoShoot
+addConnection("AutoShoot", RunService.RenderStepped:Connect(function()
+    if Settings.AutoShoot then
+        local tool = LP.Character and LP.Character:FindFirstChildOfClass("Tool")
+        if tool and tool.Name == "Gun" and tool:FindFirstChild("Ammo") then
+            local target = getClosestTarget()
+            if target then
+                local shoulder = LP.Character:FindFirstChild("RightShoulder") or LP.Character:FindFirstChild("RightUpperArm")
+                if shoulder then
+                    pcall(function()
+                        shoulder.C0 = CFrame.new(shoulder.C0.Position, target.Position)
+                    end)
+                end
+                local remote = tool:FindFirstChild("Remotes")
+                if remote and remote:FindFirstChild("Shoot") then
+                    pcall(function() remote.Shoot:FireServer(target.Position) end)
+                end
+            end
+        end
+    end
+end))
+
+--=============================================================
+-- AUTO FARM
+--=============================================================
+local function getNearestCoin()
+    local lpPos = LP.Character and LP.Character.HumanoidRootPart.Position
+    if not lpPos then return nil end
+    local closest, dist = nil, Settings.AutoFarmRadius
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj.Name == "CoinContainer" and obj:IsA("BasePart") then
+            local d = (obj.Position - lpPos).Magnitude
+            if d < dist then
+                closest = obj
+                dist = d
+            end
+        end
+    end
+    return closest
+end
+
+addConnection("AutoFarm", RunService.Heartbeat:Connect(function()
+    if Settings.AutoFarm and LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") then
+        local coin = getNearestCoin()
+        if coin then
+            pcall(function()
+                LP.Character.HumanoidRootPart.CFrame = CFrame.new(coin.Position + Vector3.new(0, 2, 0))
+            end)
+        end
+    end
+end))
+
+--=============================================================
+-- TELEPORT SUR GUN DROP
+--=============================================================
 task.spawn(function()
-    while task.wait(0.1) do
-        if State.AutoShoot then
-            local char = LP.Character
-            if char then
-                local tool = char:FindFirstChildOfClass("Tool")
-                if tool and (tool.Name == "Gun" or tool.Name == "Revolver") then
-                    pcall(function() tool:Activate() end)
-                end
+    local nearestDrop = false
+    Workspace.DescendantAdded:Connect(function(obj)
+        if Settings.GunDropTP and obj.Name == "GunDrop" and LP.Character then
+            task.wait(0.3)
+            if obj:IsA("BasePart") then
+                pcall(function()
+                    LP.Character.HumanoidRootPart.CFrame = CFrame.new(obj.Position + Vector3.new(0, 2, 0))
+                end)
+            end
+        end
+    end)
+end)
+
+--=============================================================
+-- FULLBRIGHT / NOCLIP
+--=============================================================
+local function applyFullbright(bool)
+    if bool then
+        Lighting.Ambient = Color3.new(1,1,1)
+        Lighting.OutdoorAmbient = Color3.new(1,1,1)
+        Lighting.Brightness = 2
+    else
+        Lighting.Ambient = Color3.new(0.5,0.5,0.5)
+        Lighting.OutdoorAmbient = Color3.new(0.5,0.5,0.5)
+        Lighting.Brightness = 1
+    end
+end
+
+addConnection("NoClip", RunService.Stepped:Connect(function()
+    if Settings.NoClip and LP.Character then
+        for _, part in ipairs(LP.Character:GetDescendants()) do
+            if part:IsA("BasePart") and part.CanCollide then
+                part.CanCollide = false
             end
         end
     end
+end))
+
+--=============================================================
+-- CONSTRUCTION DU MENU
+--=============================================================
+
+-- SECTION ESP
+createSection("ESP / VISUALS")
+createToggle("Murder ESP (Rouge)", false, function(v) Settings.MurderESP = v end)
+createToggle("Sheriff ESP (Bleu)", false, function(v) Settings.SheriffESP = v end)
+createToggle("Innocent ESP (Vert)", false, function(v) Settings.InnocentESP = v end)
+createToggle("Gun Drop ESP (Jaune)", false, function(v) Settings.GunESP = v end)
+createToggle("Coin ESP", false, function(v) Settings.CoinESP = v end)
+createToggle("Chest ESP", false, function(v) Settings.ChestESP = v end)
+createToggle("Item ESP (Knife/Gun)", false, function(v) Settings.ItemESP = v end)
+createToggle("Player ESP (Tous)", false, function(v) Settings.PlayerESP = v end)
+createToggle("Fullbright", false, applyFullbright)
+
+-- SECTION AIMBOT
+createSection("AIMBOT")
+createToggle("Aimbot (Head)", false, function(v) Settings.Aimbot = v end)
+createToggle("Auto Shoot (Gun)", false, function(v) Settings.AutoShoot = v end)
+createSlider("FOV Aimbot", 50, 400, 150, function(v) Settings.AimbotFOV = v end)
+createSlider("Smooth Aimbot", 1, 30, 15, function(v) Settings.AimbotSmooth = v / 100 end)
+
+-- SECTION MOUVEMENT
+createSection("MOUVEMENT / UTILS")
+createToggle("NoClip", false, function(v) Settings.NoClip = v end)
+createSlider("WalkSpeed", 16, 200, 16, function(v)
+    if LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") then
+        LP.Character.Humanoid.WalkSpeed = v
+    end
+end)
+createSlider("JumpPower", 50, 500, 50, function(v)
+    if LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") then
+        LP.Character.Humanoid.JumpPower = v
+        LP.Character.Humanoid.UseJumpPower = true
+    end
 end)
 
--- Mouvement
-RunService.Stepped:Connect(function()
-    local char = LP.Character
-    if char then
-        local hum = char:FindFirstChild("Humanoid")
-        if hum then hum.WalkSpeed = State.WalkSpeed end
-        if State.Noclip then
-            for _, p in pairs(char:GetDescendants()) do
-                if p:IsA("BasePart") and p.CanCollide then p.CanCollide = false end
-            end
+-- SECTION FARM
+createSection("FARM / DROP")
+createToggle("Auto Farm (Coins)", false, function(v) Settings.AutoFarm = v end)
+createSlider("Rayon Auto Farm", 5, 100, 25, function(v) Settings.AutoFarmRadius = v end)
+createToggle("Auto TP Gun Drop", true, function(v) Settings.GunDropTP = v end)
+createButton("🔫 Téléport au Gun Drop (manuel)", function()
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj.Name == "GunDrop" and obj:IsA("BasePart") then
+            LP.Character.HumanoidRootPart.CFrame = CFrame.new(obj.Position + Vector3.new(0, 2, 0))
+            break
         end
     end
 end)
-
-UserInputService.JumpRequest:Connect(function()
-    if State.InfJump then
-        local hum = LP.Character and LP.Character:FindFirstChild("Humanoid")
-        if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+createButton("💎 Téléport au Coin le plus proche", function()
+    local coin = getNearestCoin()
+    if coin then
+        LP.Character.HumanoidRootPart.CFrame = CFrame.new(coin.Position + Vector3.new(0, 2, 0))
     end
 end)
 
--- ================= [ BOUTONS UI ] =================
-ToggleBtn.MouseButton1Click:Connect(function()
-    MainFrame.Visible = not MainFrame.Visible
+-- SECTION ROLE INFO
+createSection("INFO JOUEUR")
+createButton("🎭 Afficher mon rôle (console)", function()
+    local role = LP:GetAttribute("Role")
+    print("[REGENER] Ton rôle :", role)
+end)
+createButton("📊 Liste joueurs + rôles (console)", function()
+    for _, p in ipairs(Players:GetPlayers()) do
+        print(p.Name, "→", p:GetAttribute("Role"))
+    end
 end)
 
--- Drag UI
-local dragging, dragInput, dragStart, startPos
-MainFrame.InputBegan:Connect(function(input)
+--=============================================================
+-- DRAG DU MENU
+--=============================================================
+local dragging, dragStart, startPos
+TopBar.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
         dragging = true
         dragStart = input.Position
-        startPos = MainFrame.Position
+        startPos = Main.Position
         input.Changed:Connect(function()
             if input.UserInputState == Enum.UserInputState.End then dragging = false end
         end)
     end
 end)
-MainFrame.InputChanged:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-        dragInput = input
-    end
-end)
 UserInputService.InputChanged:Connect(function(input)
-    if input == dragInput and dragging then
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
         local delta = input.Position - dragStart
-        MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        Main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
     end
 end)
+
+--=============================================================
+-- MINIMIZE / CLOSE / TOGGLE
+--=============================================================
+local minimized = false
+MinBtn.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    Scroll.Visible = not minimized
+    if minimized then
+        Main:TweenSize(UDim2.new(0, 480, 0, 45), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.2, true)
+    else
+        Main:TweenSize(UDim2.new(0, 480, 0, 420), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.2, true)
+    end
+end)
+
+CloseBtn.MouseButton1Click:Connect(function()
+    ScreenGui.Enabled = false
+    ToggleBtn.Visible = true
+end)
+
+ToggleBtn.MouseButton1Click:Connect(function()
+    ScreenGui.Enabled = true
+    ToggleBtn.Visible = false
+end)
+
+--=============================================================
+-- NOTIFICATION DE BIENVENUE
+--=============================================================
+game:GetService("StarterGui"):SetCore("SendNotification", {
+    Title = "🌀 REGENER GUI",
+    Text = "Chargé avec succès ! Menu ouvert.",
+    Duration = 4
+})
+
+print("[REGENER GUI] Script chargé ✔")
+print("[REGENER GUI] Version 1.0 - MM2 Edition")
